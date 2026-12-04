@@ -179,74 +179,103 @@ fn hpke_seal_psk(
     psk_id: &[u8],
     plaintext: &[u8],
 ) -> Result<HpkeCiphertext, String> {
-    use hpke::{Deserializable as _, PskBundle, Serializable as _};
+    use hpke::aead::{AesGcm128, AesGcm256, ChaCha20Poly1305};
+    use hpke::kdf::{HkdfSha256, HkdfSha384, HkdfSha512};
+    use hpke::kem::{
+        DhP256HkdfSha256, DhP384HkdfSha384, DhP521HkdfSha512, MlKem1024, MlKem1024P384, MlKem768,
+        MlKem768P256, X25519HkdfSha256, XWing,
+    };
+    use HpkeAeadType as A;
+    use HpkeKdfType as F;
+    use HpkeKemType as K;
 
     let mut rng = backend
         .rand()
         .borrow_rand()
         .map_err(|error| format!("obtaining HPKE randomness: {error:?}"))?;
-
-    macro_rules! seal {
-        ($aead:ty, $kdf:ty, $kem:ty) => {{
-            let key = <$kem as hpke::Kem>::PublicKey::from_bytes(public_key)
-                .map_err(|error| format!("decoding HPKE public key: {error:?}"))?;
-            let psk = PskBundle { psk, psk_id };
-            let (encapped, ciphertext) = hpke::single_shot_seal::<$aead, $kdf, $kem, _>(
-                &hpke::OpModeS::Psk(psk),
-                &key,
-                info,
-                plaintext,
-                aad,
-                &mut *rng,
-            )
-            .map_err(|error| format!("HPKE encryption: {error:?}"))?;
-            Ok(HpkeCiphertext {
-                kem_output: encapped.to_bytes().to_vec().into(),
-                ciphertext: ciphertext.into(),
-            })
-        }};
-    }
+    let psk = hpke::PskBundle::new(psk, psk_id)
+        .map_err(|error| format!("building HPKE PSK bundle: {error:?}"))?;
+    let args = SealArgs {
+        public_key,
+        info,
+        aad,
+        psk,
+        plaintext,
+    };
 
     match config {
-        HpkeConfig(HpkeKemType::DhKem25519, HpkeKdfType::HkdfSha256, HpkeAeadType::AesGcm128) => {
-            seal!(
-                hpke::aead::AesGcm128,
-                hpke::kdf::HkdfSha256,
-                hpke::kem::X25519HkdfSha256
-            )
+        HpkeConfig(K::DhKem25519, F::HkdfSha256, A::AesGcm128) => {
+            args.seal::<AesGcm128, HkdfSha256, X25519HkdfSha256>(&mut *rng)
         }
-        HpkeConfig(
-            HpkeKemType::DhKem25519,
-            HpkeKdfType::HkdfSha256,
-            HpkeAeadType::ChaCha20Poly1305,
-        ) => {
-            seal!(
-                hpke::aead::ChaCha20Poly1305,
-                hpke::kdf::HkdfSha256,
-                hpke::kem::X25519HkdfSha256
-            )
+        HpkeConfig(K::DhKem25519, F::HkdfSha256, A::ChaCha20Poly1305) => {
+            args.seal::<ChaCha20Poly1305, HkdfSha256, X25519HkdfSha256>(&mut *rng)
         }
-        HpkeConfig(HpkeKemType::DhKemP256, HpkeKdfType::HkdfSha256, HpkeAeadType::AesGcm128) => {
-            seal!(
-                hpke::aead::AesGcm128,
-                hpke::kdf::HkdfSha256,
-                hpke::kem::DhP256HkdfSha256
-            )
+        HpkeConfig(K::DhKemP256, F::HkdfSha256, A::AesGcm128) => {
+            args.seal::<AesGcm128, HkdfSha256, DhP256HkdfSha256>(&mut *rng)
         }
-        HpkeConfig(HpkeKemType::DhKemP384, HpkeKdfType::HkdfSha384, HpkeAeadType::AesGcm256) => {
-            seal!(
-                hpke::aead::AesGcm256,
-                hpke::kdf::HkdfSha384,
-                hpke::kem::DhP384HkdfSha384
-            )
+        HpkeConfig(K::DhKemP384, F::HkdfSha384, A::AesGcm256) => {
+            args.seal::<AesGcm256, HkdfSha384, DhP384HkdfSha384>(&mut *rng)
         }
-        HpkeConfig(HpkeKemType::DhKemP521, HpkeKdfType::HkdfSha512, HpkeAeadType::AesGcm256) => {
-            seal!(
-                hpke::aead::AesGcm256,
-                hpke::kdf::HkdfSha512,
-                hpke::kem::DhP521HkdfSha512
-            )
+        HpkeConfig(K::DhKemP521, F::HkdfSha512, A::AesGcm256) => {
+            args.seal::<AesGcm256, HkdfSha512, DhP521HkdfSha512>(&mut *rng)
+        }
+        HpkeConfig(K::MlKem768X25519, F::HkdfSha256, A::AesGcm128) => {
+            args.seal::<AesGcm128, HkdfSha256, XWing>(&mut *rng)
+        }
+        HpkeConfig(K::MlKem768X25519, F::HkdfSha384, A::AesGcm256) => {
+            args.seal::<AesGcm256, HkdfSha384, XWing>(&mut *rng)
+        }
+        HpkeConfig(K::MlKem768X25519, F::HkdfSha384, A::ChaCha20Poly1305) => {
+            args.seal::<ChaCha20Poly1305, HkdfSha384, XWing>(&mut *rng)
+        }
+        HpkeConfig(K::MlKem768P256, F::HkdfSha256, A::AesGcm128) => {
+            args.seal::<AesGcm128, HkdfSha256, MlKem768P256>(&mut *rng)
+        }
+        HpkeConfig(K::MlKem768P256, F::HkdfSha384, A::AesGcm256) => {
+            args.seal::<AesGcm256, HkdfSha384, MlKem768P256>(&mut *rng)
+        }
+        HpkeConfig(K::MlKem1024P384, F::HkdfSha384, A::AesGcm256) => {
+            args.seal::<AesGcm256, HkdfSha384, MlKem1024P384>(&mut *rng)
+        }
+        HpkeConfig(K::MlKem768, F::HkdfSha384, A::AesGcm256) => {
+            args.seal::<AesGcm256, HkdfSha384, MlKem768>(&mut *rng)
+        }
+        HpkeConfig(K::MlKem1024, F::HkdfSha384, A::AesGcm256) => {
+            args.seal::<AesGcm256, HkdfSha384, MlKem1024>(&mut *rng)
         }
         _ => Err(format!("unsupported HPKE configuration: {config:?}")),
+    }
+}
+
+struct SealArgs<'a> {
+    public_key: &'a [u8],
+    info: &'a [u8],
+    aad: &'a [u8],
+    psk: hpke::PskBundle<'a>,
+    plaintext: &'a [u8],
+}
+
+impl SealArgs<'_> {
+    fn seal<Aead: hpke::aead::Aead, Kdf: hpke::kdf::Kdf, Kem: hpke::Kem>(
+        self,
+        rng: &mut impl hpke::rand_core::CryptoRng,
+    ) -> Result<HpkeCiphertext, String> {
+        use hpke::{Deserializable as _, Serializable as _};
+
+        let key = Kem::PublicKey::from_bytes(self.public_key)
+            .map_err(|error| format!("decoding HPKE public key: {error:?}"))?;
+        let (encapped, ciphertext) = hpke::single_shot_seal_with_rng::<Aead, Kdf, Kem>(
+            &hpke::OpModeS::Psk(self.psk),
+            &key,
+            self.info,
+            self.plaintext,
+            self.aad,
+            rng,
+        )
+        .map_err(|error| format!("HPKE encryption: {error:?}"))?;
+        Ok(HpkeCiphertext {
+            kem_output: encapped.to_bytes().to_vec().into(),
+            ciphertext: ciphertext.into(),
+        })
     }
 }

@@ -253,7 +253,10 @@ fn generate_certificate_for_scheme(
         SignatureScheme::ECDSA_SECP521R1_SHA512 => {
             generate_certificate::<P521Signer>(key, client_id, handle)
         }
-        _ => panic!("Unsupported signature scheme"),
+        SignatureScheme::MLDSA44 | SignatureScheme::MLDSA65 | SignatureScheme::MLDSA87 => {
+            panic!("x509 credentials are not supported for ML-DSA signature schemes, use basic credentials")
+        }
+        _ => panic!("Unsupported signature scheme {ss:?}"),
     }
 }
 
