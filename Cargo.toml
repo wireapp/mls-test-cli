@@ -1,6 +1,6 @@
 [package]
 name = "mls-test-cli"
-version = "0.15.0"
+version = "0.16.0"
 edition = "2021"
 
 [dependencies]
@@ -8,12 +8,12 @@ openmls = "1.0.0"
 openmls_traits = "0.2"
 openmls_rust_crypto = "0.2"
 openmls_basic_credential = "0.2"
-tls_codec = { version = "0.4.1", features = ["derive", "serde", "mls"] }
+tls_codec = { version = "0.5", features = ["derive", "serde", "mls"] }
 futures = "0.3.30"
 async-trait = "0.1"
 sha2 = { version = "0.10", features = ["oid"] }
 hex = "0.4"
-hpke = { version = "0.12", features = ["x25519", "p256", "p384", "p521"] }
+hpke = { version = "0.14", default-features = false, features = ["alloc", "x25519", "nistp", "aes", "chacha", "mlkem"] }
 pkcs8 = "0.10"
 x509-cert = { version = "0.2.5", features = ["builder"] }
 der = "0.7"
@@ -31,18 +31,18 @@ serde_json = "1.0.96"
 
 [patch.crates-io.openmls]
 git = "https://github.com/wireapp/openmls"
-branch = "wire/stable"
+rev = "8145f8e70d884159c3cdf719d6f3856fa0596533"
 
 [patch.crates-io.openmls_traits]
 git = "https://github.com/wireapp/openmls"
-branch = "wire/stable"
+rev = "8145f8e70d884159c3cdf719d6f3856fa0596533"
 
 [patch.crates-io.openmls_rust_crypto]
 git = "https://github.com/wireapp/openmls"
-branch = "wire/stable"
+rev = "8145f8e70d884159c3cdf719d6f3856fa0596533"
 
 [patch.crates-io.openmls_basic_credential]
 git = "https://github.com/wireapp/openmls"
-branch = "wire/stable"
+rev = "8145f8e70d884159c3cdf719d6f3856fa0596533"
 
 [workspace]
